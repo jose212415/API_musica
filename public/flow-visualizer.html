@@ -1,0 +1,597 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Visualizador de Flujo API - Seguridad</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            padding: 20px;
+            overflow-x: hidden;
+        }
+
+        .container {
+            max-width: 1400px;
+            margin: 0 auto;
+        }
+
+        header {
+            text-align: center;
+            color: white;
+            margin-bottom: 40px;
+        }
+
+        header h1 {
+            font-size: 2.5rem;
+            margin-bottom: 10px;
+            text-shadow: 2px 2px 4px rgba(0,0,0,0.3);
+        }
+
+        header p {
+            font-size: 1.2rem;
+            opacity: 0.9;
+        }
+
+        .controls {
+            display: flex;
+            gap: 15px;
+            justify-content: center;
+            margin-bottom: 40px;
+            flex-wrap: wrap;
+        }
+
+        .btn {
+            padding: 15px 30px;
+            border: none;
+            border-radius: 25px;
+            font-size: 1rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.3s;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.2);
+        }
+
+        .btn-primary {
+            background: linear-gradient(135deg, #1db954 0%, #1ed760 100%);
+            color: white;
+        }
+
+        .btn-secondary {
+            background: white;
+            color: #667eea;
+        }
+
+        .btn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 6px 20px rgba(0,0,0,0.3);
+        }
+
+        .btn:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+            transform: none;
+        }
+
+        .flow-container {
+            background: rgba(255, 255, 255, 0.95);
+            border-radius: 20px;
+            padding: 40px;
+            box-shadow: 0 10px 40px rgba(0,0,0,0.2);
+            position: relative;
+            min-height: 600px;
+        }
+
+        .flow-layer {
+            position: relative;
+            margin: 30px 0;
+            padding: 25px;
+            border-radius: 15px;
+            border-left: 5px solid #ddd;
+            background: white;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+            opacity: 0;
+            transform: translateX(-50px);
+            transition: all 0.5s ease;
+        }
+
+        .flow-layer.active {
+            opacity: 1;
+            transform: translateX(0);
+            border-left-color: #1db954;
+        }
+
+        .flow-layer.passed {
+            opacity: 0.7;
+            border-left-color: #1db954;
+            background: #f0fdf4;
+        }
+
+        .flow-layer.blocked {
+            opacity: 1;
+            transform: translateX(0);
+            border-left-color: #ef4444;
+            background: #fef2f2;
+        }
+
+        .layer-header {
+            display: flex;
+            align-items: center;
+            gap: 15px;
+            margin-bottom: 15px;
+        }
+
+        .layer-icon {
+            width: 50px;
+            height: 50px;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 1.5rem;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            box-shadow: 0 4px 10px rgba(0,0,0,0.2);
+        }
+
+        .flow-layer.active .layer-icon {
+            animation: pulse 1s infinite;
+        }
+
+        .flow-layer.passed .layer-icon {
+            background: linear-gradient(135deg, #1db954 0%, #1ed760 100%);
+        }
+
+        .flow-layer.blocked .layer-icon {
+            background: linear-gradient(135deg, #ef4444 0%, #dc2626 100%);
+        }
+
+        @keyframes pulse {
+            0%, 100% { transform: scale(1); }
+            50% { transform: scale(1.1); }
+        }
+
+        .layer-title {
+            flex: 1;
+        }
+
+        .layer-title h3 {
+            font-size: 1.3rem;
+            color: #1f2937;
+            margin-bottom: 5px;
+        }
+
+        .layer-title p {
+            font-size: 0.9rem;
+            color: #6b7280;
+        }
+
+        .layer-status {
+            padding: 8px 16px;
+            border-radius: 20px;
+            font-weight: 600;
+            font-size: 0.9rem;
+        }
+
+        .status-waiting {
+            background: #e5e7eb;
+            color: #6b7280;
+        }
+
+        .status-processing {
+            background: #dbeafe;
+            color: #2563eb;
+            animation: blink 1s infinite;
+        }
+
+        .status-passed {
+            background: #d1fae5;
+            color: #059669;
+        }
+
+        .status-blocked {
+            background: #fee2e2;
+            color: #dc2626;
+        }
+
+        @keyframes blink {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.6; }
+        }
+
+        .layer-details {
+            margin-top: 15px;
+            padding: 15px;
+            background: #f9fafb;
+            border-radius: 10px;
+            font-size: 0.9rem;
+            color: #4b5563;
+            line-height: 1.6;
+        }
+
+        .layer-details ul {
+            list-style: none;
+            padding-left: 0;
+        }
+
+        .layer-details li {
+            padding: 5px 0;
+            padding-left: 20px;
+            position: relative;
+        }
+
+        .layer-details li:before {
+            content: "✓";
+            position: absolute;
+            left: 0;
+            color: #1db954;
+            font-weight: bold;
+        }
+
+        .request-packet {
+            position: fixed;
+            width: 60px;
+            height: 60px;
+            background: linear-gradient(135deg, #f59e0b 0%, #ef4444 100%);
+            border-radius: 10px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 1.5rem;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.3);
+            z-index: 1000;
+            opacity: 0;
+            pointer-events: none;
+        }
+
+        .request-packet.active {
+            opacity: 1;
+            animation: movePacket 8s linear forwards;
+        }
+
+        @keyframes movePacket {
+            0% { top: 100px; left: 50%; }
+            100% { top: 90%; left: 50%; }
+        }
+
+        .endpoint-selector {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 15px;
+            margin-bottom: 30px;
+        }
+
+        .endpoint-card {
+            padding: 20px;
+            background: white;
+            border-radius: 15px;
+            border: 2px solid #e5e7eb;
+            cursor: pointer;
+            transition: all 0.3s;
+            text-align: center;
+        }
+
+        .endpoint-card:hover {
+            border-color: #1db954;
+            transform: translateY(-3px);
+            box-shadow: 0 4px 15px rgba(29, 185, 84, 0.2);
+        }
+
+        .endpoint-card.selected {
+            border-color: #1db954;
+            background: #f0fdf4;
+        }
+
+        .endpoint-card h4 {
+            color: #1f2937;
+            margin-bottom: 8px;
+        }
+
+        .endpoint-card p {
+            font-size: 0.85rem;
+            color: #6b7280;
+        }
+
+        .progress-bar {
+            height: 6px;
+            background: #e5e7eb;
+            border-radius: 10px;
+            overflow: hidden;
+            margin: 30px 0;
+        }
+
+        .progress-fill {
+            height: 100%;
+            background: linear-gradient(90deg, #1db954 0%, #1ed760 100%);
+            width: 0%;
+            transition: width 0.5s ease;
+        }
+
+        .stats {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+            gap: 15px;
+            margin-top: 30px;
+        }
+
+        .stat-card {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 20px;
+            border-radius: 15px;
+            text-align: center;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.2);
+        }
+
+        .stat-value {
+            font-size: 2rem;
+            font-weight: bold;
+            margin-bottom: 5px;
+        }
+
+        .stat-label {
+            font-size: 0.9rem;
+            opacity: 0.9;
+        }
+
+        .back-link {
+            position: fixed;
+            top: 20px;
+            left: 20px;
+            background: white;
+            color: #667eea;
+            padding: 10px 20px;
+            border-radius: 20px;
+            text-decoration: none;
+            font-weight: 600;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.2);
+            transition: all 0.3s;
+        }
+
+        .back-link:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 6px 20px rgba(0,0,0,0.3);
+        }
+    </style>
+</head>
+<body>
+    <a href="/" class="back-link">← Volver a la App</a>
+
+    <div class="container">
+        <header>
+            <h1>🔒 Visualizador de Flujo de Seguridad</h1>
+            <p>Observa cómo tu petición atraviesa cada capa de seguridad en tiempo real</p>
+        </header>
+
+        <div class="controls">
+            <button class="btn btn-primary" id="btn-search">
+                🔍 Simular Búsqueda en Spotify
+            </button>
+            <button class="btn btn-primary" id="btn-login">
+                🔐 Simular Login
+            </button>
+            <button class="btn btn-primary" id="btn-playlist">
+                📋 Simular Crear Playlist
+            </button>
+            <button class="btn btn-secondary" id="btn-reset">
+                🔄 Reiniciar
+            </button>
+        </div>
+
+        <div class="flow-container">
+            <div class="progress-bar">
+                <div class="progress-fill" id="progress"></div>
+            </div>
+
+            <div id="packet" class="request-packet">📦</div>
+
+            <div class="flow-layer" data-layer="0">
+                <div class="layer-header">
+                    <div class="layer-icon">🌐</div>
+                    <div class="layer-title">
+                        <h3>Cliente (Navegador)</h3>
+                        <p>Origen de la petición HTTP</p>
+                    </div>
+                    <span class="layer-status status-waiting">Esperando...</span>
+                </div>
+                <div class="layer-details">
+                    <strong>Request inicial:</strong>
+                    <ul>
+                        <li>Método: <code id="method-0">GET</code></li>
+                        <li>Endpoint: <code id="endpoint-0">/api/spotify/search</code></li>
+                        <li>Headers: Content-Type, Authorization</li>
+                        <li>Body: <span id="body-0">{ query: "Queen" }</span></li>
+                    </ul>
+                </div>
+            </div>
+
+            <div class="flow-layer" data-layer="1">
+                <div class="layer-header">
+                    <div class="layer-icon">🛡️</div>
+                    <div class="layer-title">
+                        <h3>Helmet - Headers de Seguridad</h3>
+                        <p>Configura headers HTTP seguros</p>
+                    </div>
+                    <span class="layer-status status-waiting">Esperando...</span>
+                </div>
+                <div class="layer-details">
+                    <strong>Headers aplicados:</strong>
+                    <ul>
+                        <li>Content-Security-Policy (CSP)</li>
+                        <li>X-Frame-Options: DENY</li>
+                        <li>X-Content-Type-Options: nosniff</li>
+                        <li>Strict-Transport-Security (HSTS)</li>
+                        <li>X-XSS-Protection: 1; mode=block</li>
+                    </ul>
+                </div>
+            </div>
+
+            <div class="flow-layer" data-layer="2">
+                <div class="layer-header">
+                    <div class="layer-icon">🌍</div>
+                    <div class="layer-title">
+                        <h3>CORS - Control de Origen</h3>
+                        <p>Valida el origen de la petición</p>
+                    </div>
+                    <span class="layer-status status-waiting">Esperando...</span>
+                </div>
+                <div class="layer-details">
+                    <strong>Validaciones CORS:</strong>
+                    <ul>
+                        <li>Origin: localhost:3000 ✓</li>
+                        <li>Métodos permitidos: GET, POST, PUT, DELETE</li>
+                        <li>Credentials: true</li>
+                        <li>Headers permitidos validados</li>
+                    </ul>
+                </div>
+            </div>
+
+            <div class="flow-layer" data-layer="3">
+                <div class="layer-header">
+                    <div class="layer-icon">⏱️</div>
+                    <div class="layer-title">
+                        <h3>Rate Limiting</h3>
+                        <p>Prevención de fuerza bruta</p>
+                    </div>
+                    <span class="layer-status status-waiting">Esperando...</span>
+                </div>
+                <div class="layer-details">
+                    <strong>Límites aplicados:</strong>
+                    <ul>
+                        <li>Máximo: 100 requests por ventana</li>
+                        <li>Ventana: 15 minutos</li>
+                        <li>IP del cliente: <span id="client-ip">192.168.1.100</span></li>
+                        <li>Requests actuales: <span id="request-count">23</span>/100</li>
+                    </ul>
+                </div>
+            </div>
+
+            <div class="flow-layer" data-layer="4">
+                <div class="layer-header">
+                    <div class="layer-icon">🧹</div>
+                    <div class="layer-title">
+                        <h3>Input Sanitization</h3>
+                        <p>Limpieza y validación de datos</p>
+                    </div>
+                    <span class="layer-status status-waiting">Esperando...</span>
+                </div>
+                <div class="layer-details">
+                    <strong>Sanitización aplicada:</strong>
+                    <ul>
+                        <li>Eliminación de caracteres especiales</li>
+                        <li>Escape de HTML/JavaScript</li>
+                        <li>Prevención de SQL Injection</li>
+                        <li>Prevención de XSS</li>
+                        <li>Validación de tipos de datos</li>
+                    </ul>
+                </div>
+            </div>
+
+            <div class="flow-layer" data-layer="5">
+                <div class="layer-header">
+                    <div class="layer-icon">🔑</div>
+                    <div class="layer-title">
+                        <h3>JWT Authentication</h3>
+                        <p>Verificación de identidad</p>
+                    </div>
+                    <span class="layer-status status-waiting">Esperando...</span>
+                </div>
+                <div class="layer-details">
+                    <strong>Validación del token:</strong>
+                    <ul>
+                        <li>Firma JWT verificada ✓</li>
+                        <li>Token no expirado (expira en 12 min)</li>
+                        <li>Token no en blacklist ✓</li>
+                        <li>Usuario: user@music.com</li>
+                        <li>Role: user</li>
+                    </ul>
+                </div>
+            </div>
+
+            <div class="flow-layer" data-layer="6">
+                <div class="layer-header">
+                    <div class="layer-icon">👮</div>
+                    <div class="layer-title">
+                        <h3>RBAC - Control de Acceso</h3>
+                        <p>Verificación de permisos por rol</p>
+                    </div>
+                    <span class="layer-status status-waiting">Esperando...</span>
+                </div>
+                <div class="layer-details">
+                    <strong>Permisos verificados:</strong>
+                    <ul>
+                        <li>Rol del usuario: <span id="user-role">user</span></li>
+                        <li>Permiso requerido: <span id="required-perm">authenticated</span></li>
+                        <li>Acceso autorizado ✓</li>
+                    </ul>
+                </div>
+            </div>
+
+            <div class="flow-layer" data-layer="7">
+                <div class="layer-header">
+                    <div class="layer-icon">⚙️</div>
+                    <div class="layer-title">
+                        <h3>Business Logic</h3>
+                        <p>Procesamiento de la petición</p>
+                    </div>
+                    <span class="layer-status status-waiting">Esperando...</span>
+                </div>
+                <div class="layer-details">
+                    <strong>Acciones realizadas:</strong>
+                    <ul>
+                        <li>Validación de parámetros específicos</li>
+                        <li>Consulta a base de datos / API externa</li>
+                        <li>Procesamiento de lógica de negocio</li>
+                        <li>Preparación de respuesta</li>
+                    </ul>
+                </div>
+            </div>
+
+            <div class="flow-layer" data-layer="8">
+                <div class="layer-header">
+                    <div class="layer-icon">✅</div>
+                    <div class="layer-title">
+                        <h3>Respuesta al Cliente</h3>
+                        <p>Datos seguros enviados de vuelta</p>
+                    </div>
+                    <span class="layer-status status-waiting">Esperando...</span>
+                </div>
+                <div class="layer-details">
+                    <strong>Respuesta generada:</strong>
+                    <ul>
+                        <li>Status: <span id="response-status">200 OK</span></li>
+                        <li>Headers de seguridad aplicados</li>
+                        <li>Datos sanitizados</li>
+                        <li>JSON válido y estructurado</li>
+                    </ul>
+                </div>
+            </div>
+
+            <div class="stats">
+                <div class="stat-card">
+                    <div class="stat-value" id="total-time">0ms</div>
+                    <div class="stat-label">Tiempo Total</div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-value" id="layers-passed">0/9</div>
+                    <div class="stat-label">Capas Pasadas</div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-value" id="security-score">100%</div>
+                    <div class="stat-label">Score de Seguridad</div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="flow-visualizer.js"></script>
+</body>
+</html>

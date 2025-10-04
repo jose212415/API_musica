@@ -1,0 +1,475 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Visualizador de Flujo API</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            padding: 20px;
+        }
+
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+        }
+
+        header {
+            text-align: center;
+            color: white;
+            margin-bottom: 40px;
+        }
+
+        header h1 {
+            font-size: 2.5rem;
+            margin-bottom: 10px;
+            text-shadow: 2px 2px 4px rgba(0,0,0,0.3);
+        }
+
+        .controls {
+            display: flex;
+            gap: 15px;
+            justify-content: center;
+            margin-bottom: 40px;
+            flex-wrap: wrap;
+        }
+
+        .btn {
+            padding: 15px 30px;
+            border: none;
+            border-radius: 25px;
+            font-size: 1rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.3s;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.2);
+            background: linear-gradient(135deg, #1db954 0%, #1ed760 100%);
+            color: white;
+        }
+
+        .btn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 6px 20px rgba(0,0,0,0.3);
+        }
+
+        .btn-secondary {
+            background: white;
+            color: #667eea;
+        }
+
+        .flow-container {
+            background: rgba(255, 255, 255, 0.95);
+            border-radius: 20px;
+            padding: 40px;
+            box-shadow: 0 10px 40px rgba(0,0,0,0.2);
+        }
+
+        .progress-bar {
+            height: 6px;
+            background: #e5e7eb;
+            border-radius: 10px;
+            overflow: hidden;
+            margin-bottom: 30px;
+        }
+
+        .progress-fill {
+            height: 100%;
+            background: linear-gradient(90deg, #1db954 0%, #1ed760 100%);
+            width: 0%;
+            transition: width 0.5s ease;
+        }
+
+        .flow-layer {
+            position: relative;
+            margin: 20px 0;
+            padding: 25px;
+            border-radius: 15px;
+            border-left: 5px solid #ddd;
+            background: white;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+            opacity: 0.4;
+            transform: translateX(-30px);
+            transition: all 0.5s ease;
+        }
+
+        .flow-layer.active {
+            opacity: 1;
+            transform: translateX(0);
+            border-left-color: #f59e0b;
+            background: #fffbeb;
+        }
+
+        .flow-layer.passed {
+            opacity: 0.8;
+            transform: translateX(0);
+            border-left-color: #1db954;
+            background: #f0fdf4;
+        }
+
+        .layer-header {
+            display: flex;
+            align-items: center;
+            gap: 15px;
+        }
+
+        .layer-icon {
+            width: 50px;
+            height: 50px;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 1.5rem;
+            background: #e5e7eb;
+            transition: all 0.3s;
+        }
+
+        .flow-layer.active .layer-icon {
+            background: linear-gradient(135deg, #f59e0b 0%, #ef4444 100%);
+            animation: pulse 1s infinite;
+        }
+
+        .flow-layer.passed .layer-icon {
+            background: linear-gradient(135deg, #1db954 0%, #1ed760 100%);
+        }
+
+        @keyframes pulse {
+            0%, 100% { transform: scale(1); }
+            50% { transform: scale(1.15); }
+        }
+
+        .layer-title h3 {
+            font-size: 1.2rem;
+            color: #1f2937;
+            margin-bottom: 5px;
+        }
+
+        .layer-title p {
+            font-size: 0.9rem;
+            color: #6b7280;
+        }
+
+        .layer-status {
+            margin-left: auto;
+            padding: 8px 16px;
+            border-radius: 20px;
+            font-weight: 600;
+            font-size: 0.9rem;
+            background: #e5e7eb;
+            color: #6b7280;
+        }
+
+        .flow-layer.active .layer-status {
+            background: #fef3c7;
+            color: #92400e;
+        }
+
+        .flow-layer.passed .layer-status {
+            background: #d1fae5;
+            color: #059669;
+        }
+
+        .stats {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+            gap: 15px;
+            margin-top: 30px;
+        }
+
+        .stat-card {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 20px;
+            border-radius: 15px;
+            text-align: center;
+        }
+
+        .stat-value {
+            font-size: 2rem;
+            font-weight: bold;
+        }
+
+        .stat-label {
+            font-size: 0.9rem;
+            opacity: 0.9;
+        }
+
+        .back-link {
+            position: fixed;
+            top: 20px;
+            left: 20px;
+            background: white;
+            color: #667eea;
+            padding: 10px 20px;
+            border-radius: 20px;
+            text-decoration: none;
+            font-weight: 600;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.2);
+        }
+
+        .back-link:hover {
+            transform: translateY(-2px);
+        }
+    </style>
+</head>
+<body>
+    <a href="/" class="back-link">← Volver</a>
+
+    <div class="container">
+        <header>
+            <h1>🔒 Visualizador de Flujo de Seguridad</h1>
+            <p>Observa cómo tu petición atraviesa cada capa de seguridad</p>
+        </header>
+
+        <div class="controls">
+            <button class="btn" id="btn-search">🔍 Búsqueda en Spotify</button>
+            <button class="btn" id="btn-login">🔐 Login</button>
+            <button class="btn" id="btn-playlist">📋 Crear Playlist</button>
+            <button class="btn btn-secondary" id="btn-reset">🔄 Reiniciar</button>
+        </div>
+
+        <div class="flow-container">
+            <div class="progress-bar">
+                <div class="progress-fill" id="progress"></div>
+            </div>
+
+            <div class="flow-layer" data-layer="0">
+                <div class="layer-header">
+                    <div class="layer-icon">🌐</div>
+                    <div class="layer-title">
+                        <h3>Cliente (Navegador)</h3>
+                        <p>Origen de la petición HTTP</p>
+                    </div>
+                    <span class="layer-status">Esperando</span>
+                </div>
+            </div>
+
+            <div class="flow-layer" data-layer="1">
+                <div class="layer-header">
+                    <div class="layer-icon">🛡️</div>
+                    <div class="layer-title">
+                        <h3>Helmet - Headers de Seguridad</h3>
+                        <p>Content-Security-Policy, X-Frame-Options, HSTS</p>
+                    </div>
+                    <span class="layer-status">Esperando</span>
+                </div>
+            </div>
+
+            <div class="flow-layer" data-layer="2">
+                <div class="layer-header">
+                    <div class="layer-icon">🌍</div>
+                    <div class="layer-title">
+                        <h3>CORS - Control de Origen</h3>
+                        <p>Valida el origen de la petición</p>
+                    </div>
+                    <span class="layer-status">Esperando</span>
+                </div>
+            </div>
+
+            <div class="flow-layer" data-layer="3">
+                <div class="layer-header">
+                    <div class="layer-icon">⏱️</div>
+                    <div class="layer-title">
+                        <h3>Rate Limiting</h3>
+                        <p>100 requests / 15 minutos</p>
+                    </div>
+                    <span class="layer-status">Esperando</span>
+                </div>
+            </div>
+
+            <div class="flow-layer" data-layer="4">
+                <div class="layer-header">
+                    <div class="layer-icon">🧹</div>
+                    <div class="layer-title">
+                        <h3>Input Sanitization</h3>
+                        <p>Prevención de XSS, SQL Injection</p>
+                    </div>
+                    <span class="layer-status">Esperando</span>
+                </div>
+            </div>
+
+            <div class="flow-layer" data-layer="5">
+                <div class="layer-header">
+                    <div class="layer-icon">🔑</div>
+                    <div class="layer-title">
+                        <h3>JWT Authentication</h3>
+                        <p>Verificación de token y firma</p>
+                    </div>
+                    <span class="layer-status">Esperando</span>
+                </div>
+            </div>
+
+            <div class="flow-layer" data-layer="6">
+                <div class="layer-header">
+                    <div class="layer-icon">👮</div>
+                    <div class="layer-title">
+                        <h3>RBAC - Control de Acceso</h3>
+                        <p>Verificación de permisos por rol</p>
+                    </div>
+                    <span class="layer-status">Esperando</span>
+                </div>
+            </div>
+
+            <div class="flow-layer" data-layer="7">
+                <div class="layer-header">
+                    <div class="layer-icon">⚙️</div>
+                    <div class="layer-title">
+                        <h3>Business Logic</h3>
+                        <p>Procesamiento de la petición</p>
+                    </div>
+                    <span class="layer-status">Esperando</span>
+                </div>
+            </div>
+
+            <div class="flow-layer" data-layer="8">
+                <div class="layer-header">
+                    <div class="layer-icon">✅</div>
+                    <div class="layer-title">
+                        <h3>Respuesta al Cliente</h3>
+                        <p>Datos seguros enviados de vuelta</p>
+                    </div>
+                    <span class="layer-status">Esperando</span>
+                </div>
+            </div>
+
+            <div class="stats">
+                <div class="stat-card">
+                    <div class="stat-value" id="total-time">0ms</div>
+                    <div class="stat-label">Tiempo Total</div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-value" id="layers-passed">0/9</div>
+                    <div class="stat-label">Capas Pasadas</div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-value" id="security-score">100%</div>
+                    <div class="stat-label">Score de Seguridad</div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        console.log('Visualizador cargado');
+
+        let currentLayer = -1;
+        let flowInterval = null;
+        let startTime = 0;
+
+        function startFlow(type) {
+            console.log('Iniciando flujo:', type);
+            resetFlow();
+
+            startTime = Date.now();
+            currentLayer = -1;
+
+            flowInterval = setInterval(() => {
+                currentLayer++;
+
+                if (currentLayer > 8) {
+                    clearInterval(flowInterval);
+                    completeFlow();
+                    return;
+                }
+
+                processLayer(currentLayer);
+                updateProgress();
+                updateStats();
+            }, 800);
+        }
+
+        function processLayer(index) {
+            const layers = document.querySelectorAll('.flow-layer');
+            const currentLayerEl = layers[index];
+
+            if (!currentLayerEl) return;
+
+            // Marcar anterior como pasada
+            if (index > 0) {
+                const prevLayer = layers[index - 1];
+                prevLayer.classList.remove('active');
+                prevLayer.classList.add('passed');
+                prevLayer.querySelector('.layer-status').textContent = '✓ Pasado';
+            }
+
+            // Activar actual
+            currentLayerEl.classList.add('active');
+            currentLayerEl.querySelector('.layer-status').textContent = '⏳ Procesando';
+
+            // Scroll
+            currentLayerEl.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        }
+
+        function completeFlow() {
+            const layers = document.querySelectorAll('.flow-layer');
+            const lastLayer = layers[8];
+
+            lastLayer.classList.remove('active');
+            lastLayer.classList.add('passed');
+            lastLayer.querySelector('.layer-status').textContent = '✓ Completado';
+
+            console.log('Flujo completado');
+        }
+
+        function updateProgress() {
+            const progress = ((currentLayer + 1) / 9) * 100;
+            document.getElementById('progress').style.width = progress + '%';
+        }
+
+        function updateStats() {
+            const elapsed = Date.now() - startTime;
+            document.getElementById('total-time').textContent = elapsed + 'ms';
+            document.getElementById('layers-passed').textContent = (currentLayer + 1) + '/9';
+
+            const score = Math.round(((currentLayer + 1) / 9) * 100);
+            document.getElementById('security-score').textContent = score + '%';
+        }
+
+        function resetFlow() {
+            console.log('Reiniciando flujo');
+
+            if (flowInterval) {
+                clearInterval(flowInterval);
+            }
+
+            currentLayer = -1;
+
+            const layers = document.querySelectorAll('.flow-layer');
+            layers.forEach(layer => {
+                layer.classList.remove('active', 'passed');
+                layer.querySelector('.layer-status').textContent = 'Esperando';
+            });
+
+            document.getElementById('progress').style.width = '0%';
+            document.getElementById('total-time').textContent = '0ms';
+            document.getElementById('layers-passed').textContent = '0/9';
+            document.getElementById('security-score').textContent = '100%';
+        }
+
+        // Event Listeners
+        document.getElementById('btn-search').addEventListener('click', () => startFlow('search'));
+        document.getElementById('btn-login').addEventListener('click', () => startFlow('login'));
+        document.getElementById('btn-playlist').addEventListener('click', () => startFlow('playlist'));
+        document.getElementById('btn-reset').addEventListener('click', resetFlow);
+
+        // Atajos de teclado
+        document.addEventListener('keydown', (e) => {
+            if (e.key === '1') startFlow('search');
+            if (e.key === '2') startFlow('login');
+            if (e.key === '3') startFlow('playlist');
+            if (e.key === 'r' || e.key === 'R' || e.key === 'Escape') resetFlow();
+        });
+
+        console.log('Event listeners configurados');
+    </script>
+</body>
+</html>
